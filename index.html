@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ayurvedic Herb Traceability - Blockchain Demo</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- html5-qrcode -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #0b1020;
+            --bg-soft: #111736;
+            --card: #121a3a;
+            --accent: #16a34a; /* emerald */
+            --accent-2: #60a5fa; /* blue */
+            --text: #e5e7eb;
+            --muted: #94a3b8;
+        }
+        body {
+            background: radial-gradient(1200px 600px at 20% -10%, #1e293b20, transparent),
+                        radial-gradient(1000px 500px at 120% 10%, #0ea5e920, transparent),
+                        var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        .app-header {
+            background: linear-gradient(90deg, #0b1020, #0b1020aa 60%, #0b102000), url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 10 10"><circle cx="1" cy="1" r="0.1" fill="%2360a5fa22"/></svg>');
+            border-bottom: 1px solid #1f2a4a;
+        }
+        .panel {
+            background: #0b1020aa;
+            border: 1px solid #1f2a4a;
+            border-radius: 14px;
+            backdrop-filter: blur(6px);
+        }
+        .card.bg-ledger {
+            background: var(--card);
+            border: 1px solid #233157;
+            color: var(--text);
+        }
+        .card.bg-ledger .card-header {
+            background: linear-gradient(180deg, #17224a, #121a3a);
+            border-bottom: 1px solid #233157;
+        }
+        .pill {
+            border: 1px solid #233157;
+            background: #121a3a;
+            color: var(--muted);
+        }
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: .35rem;
+            border-radius: 999px;
+            padding: .25rem .6rem;
+            font-size: .8rem;
+            border: 1px solid #1e293b;
+            background: #0f172a;
+            color: #cbd5e1;
+            margin-right: .4rem;
+        }
+        .tag .dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--accent); }
+        .section-title { color: #c7d2fe; font-weight: 600; letter-spacing: .3px; }
+        .muted { color: var(--muted); }
+        .qr-surface { border: 1px dashed #334155; border-radius: 12px; }
+        .btn-emerald { background: var(--accent); color: #052e16; border: none; }
+        .btn-emerald:hover { background: #0ea34a; color: #052e16; }
+        .link-muted { color: #a3b3d6; text-decoration: none; }
+        .link-muted:hover { color: #cfe1ff; }
+        code { color: #a7f3d0; }
+        .small-label { color: #9fb3d9; font-size: .8rem; }
+    </style>
+</head>
+<body>
+    <header class="app-header py-4 mb-4">
+        <div class="container">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge rounded-pill pill">Blockchain Demo</span>
+                    <h1 class="h4 m-0">Ayurvedic Herb Traceability</h1>
+                </div>
+                <div class="text-end small muted">
+                    <div>Front-end only • Mock chain data</div>
+                    <div>Scan or simulate by batch number</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container pb-5">
+        <div class="row g-4">
+            <!-- Left: Ledger View -->
+            <div class="col-12 col-lg-6">
+                <div class="panel p-3 h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="section-title">Blockchain Ledger View</div>
+                        <div class="small muted">Farmer + Collector</div>
+                    </div>
+
+                    <div id="ledgerView" class="vstack gap-3">
+                        <!-- Cards injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Scanner + Provenance -->
+            <div class="col-12 col-lg-6">
+                <div class="panel p-3 h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="section-title">QR Scanner & Provenance</div>
+                        <div class="small muted">Live camera or manual input</div>
+                    </div>
+
+                    <!-- Scanner Controls -->
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-12 col-md-7">
+                            <label class="form-label small-label">Simulate scan by entering a batch number</label>
+                            <input id="manualBatchInput" type="text" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="e.g. BATCH20250915A">
+                        </div>
+                        <div class="col-6 col-md-2 d-grid">
+                            <button id="simulateBtn" class="btn btn-sm btn-emerald">Simulate</button>
+                        </div>
+                        <div class="col-6 col-md-3 d-grid">
+                            <button id="toggleScanBtn" class="btn btn-sm btn-outline-light border-secondary"><i class="bi bi-qr-code-scan me-1"></i>Start Camera</button>
+                        </div>
+                    </div>
+
+                    <!-- QR surface -->
+                    <div id="qrContainer" class="qr-surface p-2 mb-3" style="display:none;">
+                        <div id="qrReader" style="width:100%;"></div>
+                    </div>
+
+                    <!-- Scan status -->
+                    <div id="scanStatus" class="small muted mb-3">Awaiting scan…</div>
+
+                    <!-- Provenance Display -->
+                    <div id="provenance" class="vstack gap-3">
+                        <!-- Sections injected by JS after scan -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Templates (render helpers use these IDs) -->
+    <template id="tmpl-ledger-card">
+        <div class="card bg-ledger">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <div class="fw-semibold">TITLE</div>
+                <button class="btn btn-sm btn-outline-light border-secondary" data-role="toggle"><i class="bi bi-arrows-expand"></i></button>
+            </div>
+            <div class="card-body" style="display:none;">
+                <pre class="m-0 text-light" style="white-space: pre-wrap; word-break: break-word; font-size:.9rem;"><code>JSON</code></pre>
+            </div>
+        </div>
+    </template>
+
+    <template id="tmpl-prov-section">
+        <div class="card bg-ledger">
+            <div class="card-header fw-semibold">HEADER</div>
+            <div class="card-body">
+                <div data-role="body">BODY</div>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        // 1) Inline Mock JSON (represents on-chain payloads)
+        const FARMER_JSON = {
+            "farmerDetails": {
+                "farmerID": "FARM12345",
+                "name": "Rajesh Kumar",
+                "location": {
+                    "village": "Neemgaon",
+                    "district": "Uttarakhand",
+                    "state": "India",
+                    "geoCoordinates": {
+                        "latitude": 30.123456,
+                        "longitude": 78.123456
+                    }
+                }
+            },
+            "cultivationDetails": {
+                "medicinalPlantSpecies": "Ashwagandha (Withania somnifera)",
+                "sourceOfPlantingMaterial": "Certified Nursery",
+                "sowingDate": "2025-04-01",
+                "harvestingDate": "2025-09-15",
+                "gacpCompliance": true,
+                "harvestingMethod": "Manual, sustainable handpicking"
+            },
+            "harvestData": {
+                "batchNumber": "BATCH20250915A",
+                "quantityKg": 150.0,
+                "qualityCheck": {
+                    "contaminantsTested": ["Heavy Metals", "Pesticide Residue"],
+                    "qualityStatus": "Pass",
+                    "phytochemicalProfileVerified": true
+                }
+            },
+            "ownershipAndTransaction": {
+                "currentOwner": "Rajesh Kumar",
+                "transferTo": "Neemgaon Herbal Aggregators Co-op",
+                "transferDate": "2025-09-16",
+                "invoiceNumber": "INV20250916FARM12345",
+                "ownershipTransferRecorded": true
+            },
+            "environmentalCompliance": {
+                "sustainableHarvestingPractice": true,
+                "wildHarvestPermit": null
+            }
+        };
+
+        const COLLECTOR_JSON = {
+            "collectorID": "COLL7890",
+            "collectionDate": "2025-09-16",
+            "sourceBatches": [
+                {
+                    "farmerID": "FARM12345",
+                    "batchNumber": "BATCH20250915A",
+                    "medicinalPlantSpecies": "Ashwagandha (Withania somnifera)",
+                    "quantityKg": 150.0,
+                    "qualityStatus": "Pass",
+                    "contaminantsTested": ["Heavy Metals", "Pesticide Residue"],
+                    "gacpCompliance": true,
+                    "harvestLocation": {
+                        "village": "Neemgaon",
+                        "district": "Uttarakhand",
+                        "state": "India"
+                    },
+                    "harvestDate": "2025-09-15"
+                },
+                {
+                    "farmerID": "FARM45678",
+                    "batchNumber": "BATCH20250914B",
+                    "medicinalPlantSpecies": "Tulsi (Ocimum sanctum)",
+                    "quantityKg": 100.0,
+                    "qualityStatus": "Pass",
+                    "contaminantsTested": ["Heavy Metals"],
+                    "gacpCompliance": true,
+                    "harvestLocation": {
+                        "village": "Haridwar",
+                        "district": "Uttarakhand",
+                        "state": "India"
+                    },
+                    "harvestDate": "2025-09-14"
+                }
+            ],
+            "totalQuantityKg": 250.0,
+            "verifiedBy": "Quality Inspector - COLLECTOR ABC",
+            "verificationDate": "2025-09-16",
+            "transferTo": "Neemgaon Herbal Processing Unit",
+            "ownershipTransferRecord": {
+                "transferDate": "2025-09-17",
+                "transactionID": "TRANS20250917COLL7890"
+            },
+            "remarks": "All batches verified and approved for next stage processing."
+        };
+
+        // 2) Render Ledger (left panel)
+        function renderLedger() {
+            const ledgerRoot = document.getElementById('ledgerView');
+            const items = [
+                { title: '🌱 Farmer Harvest JSON', data: FARMER_JSON },
+                { title: '⚙️ Collector Aggregation JSON', data: COLLECTOR_JSON }
+            ];
+            items.forEach((item) => {
+                const tmpl = document.getElementById('tmpl-ledger-card');
+                const node = tmpl.content.firstElementChild.cloneNode(true);
+                node.querySelector('.card-header .fw-semibold').textContent = item.title;
+                node.querySelector('code').textContent = JSON.stringify(item.data, null, 2);
+                const body = node.querySelector('.card-body');
+                node.querySelector('[data-role="toggle"]').addEventListener('click', () => {
+                    const isHidden = body.style.display === 'none';
+                    body.style.display = isHidden ? 'block' : 'none';
+                });
+                ledgerRoot.appendChild(node);
+            });
+        }
+
+        // 3) QR Scanning & Simulation
+        let scanner = null;
+        let isScanning = false;
+
+        function startScanner() {
+            const container = document.getElementById('qrContainer');
+            container.style.display = 'block';
+            const readerElemId = 'qrReader';
+            scanner = new Html5Qrcode(readerElemId);
+            const qrConfig = { fps: 10, qrbox: 220, aspectRatio: 1.0, rememberLastUsedCamera: true };
+            Html5Qrcode.getCameras().then(cameras => {
+                const cameraId = (cameras && cameras.length) ? cameras[0].id : undefined;
+                scanner.start(
+                    cameraId,
+                    qrConfig,
+                    (decodedText) => {
+                        handleScan(decodedText);
+                    },
+                    () => {}
+                ).then(() => {
+                    isScanning = true;
+                    document.getElementById('toggleScanBtn').innerHTML = '<i class="bi bi-stop-circle me-1"></i>Stop Camera';
+                    setScanStatus('Camera active. Point a QR containing a batchNumber.');
+                }).catch(err => {
+                    setScanStatus('Could not start camera: ' + err);
+                });
+            }).catch(err => setScanStatus('Camera access error: ' + err));
+        }
+
+        function stopScanner() {
+            if (!scanner) return;
+            scanner.stop().then(() => {
+                scanner.clear();
+                scanner = null;
+                isScanning = false;
+                document.getElementById('qrContainer').style.display = 'none';
+                document.getElementById('toggleScanBtn').innerHTML = '<i class="bi bi-qr-code-scan me-1"></i>Start Camera';
+                setScanStatus('Camera stopped. You can simulate or start again.');
+            }).catch(() => {
+                // ignore
+            });
+        }
+
+        function setScanStatus(msg) {
+            document.getElementById('scanStatus').textContent = msg;
+        }
+
+        function handleScan(rawText) {
+            // QR may contain plain batchNumber or a JSON string having batchNumber
+            let batchNumber = null;
+            try {
+                const parsed = JSON.parse(rawText);
+                if (parsed && typeof parsed === 'object' && parsed.batchNumber) {
+                    batchNumber = String(parsed.batchNumber);
+                }
+            } catch (_) {
+                // not JSON, treat as plain
+            }
+            if (!batchNumber) batchNumber = String(rawText).trim();
+
+            setScanStatus('Scanned: ' + batchNumber);
+            resolveProvenance(batchNumber);
+        }
+
+        // 4) Provenance Resolution
+        function resolveProvenance(batchNumber) {
+            // From Farmer
+            const farmerBatch = FARMER_JSON?.harvestData?.batchNumber === batchNumber ? FARMER_JSON : null;
+
+            // From Collector (find in sourceBatches)
+            const collectorEntry = COLLECTOR_JSON.sourceBatches.find(b => String(b.batchNumber) === batchNumber);
+
+            // Render sections
+            const container = document.getElementById('provenance');
+            container.innerHTML = '';
+
+            if (!farmerBatch && !collectorEntry) {
+                container.innerHTML = '<div class="alert alert-warning m-0">No provenance found for batch <code>' + escapeHtml(batchNumber) + '</code>.</div>';
+                return;
+            }
+
+            // Farmer & Harvest Info
+            if (farmerBatch) {
+                addProvSection('🌱 Farmer & Harvest Info', `
+                    <div class="row g-2">
+                        <div class="col-12 col-md-6">
+                            <div class="small-label">Farmer</div>
+                            <div>${escapeHtml(farmerBatch.farmerDetails.name)} (<code>${escapeHtml(farmerBatch.farmerDetails.farmerID)}</code>)</div>
+                            <div class="muted">${escapeHtml(farmerBatch.farmerDetails.location.village)}, ${escapeHtml(farmerBatch.farmerDetails.location.district)}, ${escapeHtml(farmerBatch.farmerDetails.location.state)}</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="small-label">Medicinal Plant</div>
+                            <div>${escapeHtml(farmerBatch.cultivationDetails.medicinalPlantSpecies)}</div>
+                            <div class="muted">Sowing: ${escapeHtml(farmerBatch.cultivationDetails.sowingDate)} • Harvest: ${escapeHtml(farmerBatch.cultivationDetails.harvestingDate)}</div>
+                        </div>
+                        <div class="col-12">
+                            <span class="tag"><span class="dot"></span> GACP: ${farmerBatch.cultivationDetails.gacpCompliance ? 'Yes' : 'No'}</span>
+                            <span class="tag"><span class="dot" style="background:var(--accent-2);"></span> Method: ${escapeHtml(farmerBatch.cultivationDetails.harvestingMethod)}</span>
+                            <span class="tag"><span class="dot" style="background:#22d3ee;"></span> Batch: <code>${escapeHtml(farmerBatch.harvestData.batchNumber)}</code></span>
+                        </div>
+                    </div>
+                `);
+            }
+
+            // Collection / Processing Info
+            if (collectorEntry) {
+                addProvSection('⚙️ Processing / Collection Info', `
+                    <div class="row g-2">
+                        <div class="col-12 col-md-6">
+                            <div class="small-label">Collector</div>
+                            <div>${escapeHtml(COLLECTOR_JSON.collectorID)}</div>
+                            <div class="muted">Collection Date: ${escapeHtml(COLLECTOR_JSON.collectionDate)}</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="small-label">Transfer To</div>
+                            <div>${escapeHtml(COLLECTOR_JSON.transferTo)}</div>
+                            <div class="muted">Verification: ${escapeHtml(COLLECTOR_JSON.verificationDate)}</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="small-label">This Batch</div>
+                            <div>Species: ${escapeHtml(collectorEntry.medicinalPlantSpecies)} • Quantity: ${collectorEntry.quantityKg} kg • Harvest: ${escapeHtml(collectorEntry.harvestDate)}</div>
+                            <div class="muted">Origin: ${escapeHtml(collectorEntry.harvestLocation.village)}, ${escapeHtml(collectorEntry.harvestLocation.district)}, ${escapeHtml(collectorEntry.harvestLocation.state)}</div>
+                        </div>
+                    </div>
+                `);
+            }
+
+            // Quality & Compliance
+            const quality = collectorEntry?.qualityStatus || FARMER_JSON?.harvestData?.qualityCheck?.qualityStatus;
+            const contaminants = collectorEntry?.contaminantsTested || FARMER_JSON?.harvestData?.qualityCheck?.contaminantsTested || [];
+            const phytochemical = FARMER_JSON?.harvestData?.qualityCheck?.phytochemicalProfileVerified;
+            const gacp = collectorEntry?.gacpCompliance ?? FARMER_JSON?.cultivationDetails?.gacpCompliance;
+
+            addProvSection('🧪 Quality & Compliance', `
+                <div class="row g-2">
+                    <div class="col-12 col-md-6">
+                        <div class="small-label">Quality Status</div>
+                        <div>${escapeHtml(String(quality || 'Unknown'))}</div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="small-label">GACP Compliance</div>
+                        <div>${gacp ? 'Yes' : 'No'}</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="small-label">Contaminants Tested</div>
+                        <div>${contaminants.map(c => '<span class="tag"><span class="dot" style="background:#64748b"></span>' + escapeHtml(c) + '</span>').join(' ') || '<span class="muted">N/A</span>'}</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="small-label">Phytochemical Profile Verified</div>
+                        <div>${phytochemical === true ? 'Yes' : (phytochemical === false ? 'No' : 'Unknown')}</div>
+                    </div>
+                </div>
+            `);
+
+            // Ownership / Transfer
+            const transfer = COLLECTOR_JSON?.ownershipTransferRecord;
+            const farmerOwn = FARMER_JSON?.ownershipAndTransaction;
+            addProvSection('✅ Ownership / Transfer', `
+                <div class="row g-2">
+                    <div class="col-12 col-md-6">
+                        <div class="small-label">Current Owner (at harvest)</div>
+                        <div>${escapeHtml(farmerOwn?.currentOwner || 'Unknown')}</div>
+                        <div class="muted">Transfer To: ${escapeHtml(farmerOwn?.transferTo || '—')}</div>
+                        <div class="muted">Invoice: ${escapeHtml(farmerOwn?.invoiceNumber || '—')}</div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="small-label">Collector Transfer</div>
+                        <div>To: ${escapeHtml(COLLECTOR_JSON?.transferTo || '—')}</div>
+                        <div class="muted">Date: ${escapeHtml(transfer?.transferDate || '—')}</div>
+                        <div class="muted">Txn: <code>${escapeHtml(transfer?.transactionID || '—')}</code></div>
+                    </div>
+                </div>
+            `);
+        }
+
+        function addProvSection(header, htmlBody) {
+            const tmpl = document.getElementById('tmpl-prov-section');
+            const node = tmpl.content.firstElementChild.cloneNode(true);
+            node.querySelector('.card-header').textContent = header;
+            node.querySelector('[data-role="body"]').innerHTML = htmlBody;
+            document.getElementById('provenance').appendChild(node);
+        }
+
+        // Utilities
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#39;');
+        }
+
+        // 5) Wire up UI
+        window.addEventListener('DOMContentLoaded', () => {
+            renderLedger();
+
+            document.getElementById('simulateBtn').addEventListener('click', () => {
+                const val = document.getElementById('manualBatchInput').value.trim();
+                if (!val) {
+                    setScanStatus('Enter a batch number to simulate.');
+                    return;
+                }
+                handleScan(val);
+            });
+
+            document.getElementById('toggleScanBtn').addEventListener('click', () => {
+                if (isScanning) {
+                    stopScanner();
+                } else {
+                    startScanner();
+                }
+            });
+
+            // Pre-fill with a known batch for quick demo
+            document.getElementById('manualBatchInput').value = FARMER_JSON.harvestData.batchNumber;
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+
+
